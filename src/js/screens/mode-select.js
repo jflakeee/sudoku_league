@@ -165,7 +165,7 @@ export function initModeSelectScreen(app) {
             // Print mode: hide game mode, variant & timed sections, show print count
             if (gameModeSection) gameModeSection.style.display = 'none';
             if (timedSection) timedSection.style.display = 'none';
-            if (variantSection) variantSection.style.display = 'none';
+            if (variantSection) variantSection.style.display = '';
             if (printCountSection) printCountSection.style.display = '';
             if (subTitle) subTitle.textContent = '인쇄 설정';
         } else {

@@ -32,10 +32,10 @@ test.describe('Diagonal Variant', () => {
         await expect(standardBtn).not.toHaveClass(/active/);
     });
 
-    test('variant section is hidden in print mode', async ({ page }) => {
+    test('variant section is visible in print mode', async ({ page }) => {
         await page.click('[data-action="print-new"]');
         await page.waitForSelector('#screen-mode-select.active');
-        await expect(page.locator('.variant-section')).toBeHidden();
+        await expect(page.locator('.variant-section')).toBeVisible();
     });
 
     // --- Puzzle Generation ---

@@ -6,7 +6,8 @@
  */
 
 import { getBlockSize } from '../core/board-config.js';
-import { DIFFICULTY_LABELS } from './constants.js';
+import { DIFFICULTY_LABELS, VARIANT_LABELS } from './constants.js';
+import { getCSSClass } from '../core/variant-rules.js';
 
 // ---------------------------------------------------------------------------
 // Layout constants
@@ -47,7 +48,9 @@ function getFontSize(cellSize) {
 function headerText(entry, showAnswer) {
     const sz = entry.boardSize || 9;
     const lbl = DIFFICULTY_LABELS[entry.difficulty] || entry.difficulty;
-    return `${lbl} · ${sz}×${sz}${showAnswer ? ' (정답)' : ''}`;
+    const variant = entry.variant || 'standard';
+    const variantSuffix = variant !== 'standard' ? ` · ${VARIANT_LABELS[variant] || variant}` : '';
+    return `${lbl} · ${sz}×${sz}${variantSuffix}${showAnswer ? ' (정답)' : ''}`;
 }
 
 function entryGridPixels(entry) {
@@ -94,6 +97,20 @@ function drawGrid(ctx, entry, x, y, showAnswer) {
     // White background
     ctx.fillStyle = '#fff';
     ctx.fillRect(gx, gy, gp, gp);
+
+    // Variant backgrounds (diagonal, windoku-window)
+    const variant = entry.variant || 'standard';
+    if (variant === 'diagonal' || variant === 'windoku') {
+        ctx.fillStyle = 'rgba(66, 133, 244, 0.1)';
+        for (let r = 0; r < boardSize; r++) {
+            for (let c = 0; c < boardSize; c++) {
+                const cls = getCSSClass(variant, r, c, boardSize);
+                if (cls) {
+                    ctx.fillRect(gx + c * cell, gy + r * cell, cell, cell);
+                }
+            }
+        }
+    }
 
     // Given cell backgrounds (#ededed) – drawn before borders so lines stay on top
     const puzzle = entry.puzzle;
@@ -144,6 +161,71 @@ function drawGrid(ctx, entry, x, y, showAnswer) {
 
     // Outer border (print CSS: 2px solid #000)
     ctx.strokeRect(gx, gy, gp, gp);
+
+    // Even-odd markers
+    if (variant === 'even-odd' && entry.evenOddMap) {
+        for (let r = 0; r < boardSize; r++) {
+            for (let c = 0; c < boardSize; c++) {
+                const m = entry.evenOddMap[r]?.[c];
+                if (!m) continue;
+                const cx = gx + c * cell + cell - 5;
+                const cy = gy + r * cell + cell - 5;
+                if (m === 'even') {
+                    ctx.fillStyle = 'rgba(66, 133, 244, 0.5)';
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = 'rgba(244, 67, 54, 0.5)';
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(Math.PI / 4);
+                    ctx.fillRect(-2.5, -2.5, 5, 5);
+                    ctx.restore();
+                }
+            }
+        }
+    }
+
+    // Killer cage dashed borders & sum labels
+    if (variant === 'killer' && entry.cages) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#666';
+        ctx.lineWidth = 2;
+        for (const cage of entry.cages) {
+            const cageSet = new Set(cage.cells.map(c => `${c.row},${c.col}`));
+            for (const { row: cr, col: cc } of cage.cells) {
+                const cx = gx + cc * cell;
+                const cy = gy + cr * cell;
+                if (!cageSet.has(`${cr - 1},${cc}`)) {
+                    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + cell, cy); ctx.stroke();
+                }
+                if (!cageSet.has(`${cr + 1},${cc}`)) {
+                    ctx.beginPath(); ctx.moveTo(cx, cy + cell); ctx.lineTo(cx + cell, cy + cell); ctx.stroke();
+                }
+                if (!cageSet.has(`${cr},${cc - 1}`)) {
+                    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + cell); ctx.stroke();
+                }
+                if (!cageSet.has(`${cr},${cc + 1}`)) {
+                    ctx.beginPath(); ctx.moveTo(cx + cell, cy); ctx.lineTo(cx + cell, cy + cell); ctx.stroke();
+                }
+            }
+            // Sum label
+            const topLeft = cage.cells.reduce((a, b) =>
+                a.row < b.row || (a.row === b.row && a.col < b.col) ? a : b
+            );
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#555';
+            ctx.font = `600 ${Math.round(cell * 0.22)}px ${FONT_FAMILY}`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(String(cage.sum), gx + topLeft.col * cell + 2, gy + topLeft.row * cell + 1);
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 2;
+        }
+        ctx.setLineDash([]);
+    }
 
     // Numbers (print CSS: font-weight 700, color #000)
     const fs = getFontSize(cell);
@@ -236,6 +318,19 @@ function svgGrid(entry, x, y, showAnswer) {
     // Background + outer border
     s += `<rect x="${gx}" y="${gy}" width="${gp}" height="${gp}" fill="#fff" stroke="#000" stroke-width="2"/>`;
 
+    // Variant backgrounds (diagonal, windoku-window)
+    const variant = entry.variant || 'standard';
+    if (variant === 'diagonal' || variant === 'windoku') {
+        for (let r = 0; r < boardSize; r++) {
+            for (let c = 0; c < boardSize; c++) {
+                const cls = getCSSClass(variant, r, c, boardSize);
+                if (cls) {
+                    s += `<rect x="${gx + c * cell}" y="${gy + r * cell}" width="${cell}" height="${cell}" fill="rgba(66,133,244,0.1)"/>`;
+                }
+            }
+        }
+    }
+
     // Given cell backgrounds – drawn before borders so lines stay on top
     const puzzle = entry.puzzle;
     for (let r = 0; r < boardSize; r++) {
@@ -263,6 +358,49 @@ function svgGrid(entry, x, y, showAnswer) {
         }
         if (i % block.cols === 0) {
             s += `<line x1="${gx + i * cell}" y1="${gy}" x2="${gx + i * cell}" y2="${gy + gp}" stroke="#000" stroke-width="2"/>`;
+        }
+    }
+
+    // Even-odd markers
+    if (variant === 'even-odd' && entry.evenOddMap) {
+        for (let r = 0; r < boardSize; r++) {
+            for (let c = 0; c < boardSize; c++) {
+                const m = entry.evenOddMap[r]?.[c];
+                if (!m) continue;
+                const mx = gx + c * cell + cell - 5;
+                const my = gy + r * cell + cell - 5;
+                if (m === 'even') {
+                    s += `<circle cx="${mx}" cy="${my}" r="3" fill="rgba(66,133,244,0.5)"/>`;
+                } else {
+                    s += `<rect x="${mx - 2.5}" y="${my - 2.5}" width="5" height="5" fill="rgba(244,67,54,0.5)" transform="rotate(45,${mx},${my})"/>`;
+                }
+            }
+        }
+    }
+
+    // Killer cage dashed borders & sum labels
+    if (variant === 'killer' && entry.cages) {
+        for (const cage of entry.cages) {
+            const cageSet = new Set(cage.cells.map(c2 => `${c2.row},${c2.col}`));
+            for (const { row: cr, col: cc } of cage.cells) {
+                const cx = gx + cc * cell;
+                const cy = gy + cr * cell;
+                if (!cageSet.has(`${cr - 1},${cc}`))
+                    s += `<line x1="${cx}" y1="${cy}" x2="${cx + cell}" y2="${cy}" stroke="#666" stroke-width="2" stroke-dasharray="4,3"/>`;
+                if (!cageSet.has(`${cr + 1},${cc}`))
+                    s += `<line x1="${cx}" y1="${cy + cell}" x2="${cx + cell}" y2="${cy + cell}" stroke="#666" stroke-width="2" stroke-dasharray="4,3"/>`;
+                if (!cageSet.has(`${cr},${cc - 1}`))
+                    s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy + cell}" stroke="#666" stroke-width="2" stroke-dasharray="4,3"/>`;
+                if (!cageSet.has(`${cr},${cc + 1}`))
+                    s += `<line x1="${cx + cell}" y1="${cy}" x2="${cx + cell}" y2="${cy + cell}" stroke="#666" stroke-width="2" stroke-dasharray="4,3"/>`;
+            }
+            const topLeft = cage.cells.reduce((a, b) =>
+                a.row < b.row || (a.row === b.row && a.col < b.col) ? a : b
+            );
+            const sumFs = Math.round(cell * 0.22);
+            s += `<text x="${gx + topLeft.col * cell + 2}" y="${gy + topLeft.row * cell + 1}" `
+               + `font-family="${FONT_FAMILY}" font-size="${sumFs}" font-weight="600" fill="#555" `
+               + `dominant-baseline="hanging">${cage.sum}</text>`;
         }
     }
 

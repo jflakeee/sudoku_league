@@ -568,6 +568,8 @@ function init() {
                             boardSize,
                             difficulty,
                             variant,
+                            evenOddMap: puzzle.evenOddMap || null,
+                            cages: puzzle.cages || null,
                         });
                     }
                     navigate('print', { entries });

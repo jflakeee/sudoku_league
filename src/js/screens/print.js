@@ -8,7 +8,8 @@
 
 import { getBlockSize } from '../core/board-config.js';
 import { exportAsPng, exportAsSvg } from '../utils/export.js';
-import { DIFFICULTY_LABELS } from '../utils/constants.js';
+import { DIFFICULTY_LABELS, VARIANT_LABELS } from '../utils/constants.js';
+import { getCSSClass } from '../core/variant-rules.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -60,7 +61,9 @@ function createPrintGrid(entry) {
     const header = document.createElement('div');
     header.className = 'print-grid-header';
     const diffLabel = DIFFICULTY_LABELS[entry.difficulty] || entry.difficulty;
-    header.textContent = `${diffLabel} · ${size}×${size}${_showAnswerKey ? ' (정답)' : ''}`;
+    const variant = entry.variant || 'standard';
+    const variantSuffix = variant !== 'standard' ? ` · ${VARIANT_LABELS[variant] || variant}` : '';
+    header.textContent = `${diffLabel} · ${size}×${size}${variantSuffix}${_showAnswerKey ? ' (정답)' : ''}`;
     wrapper.appendChild(header);
 
     // Table
@@ -83,6 +86,15 @@ function createPrintGrid(entry) {
                 td.classList.add('block-top');
             }
 
+            // Variant CSS classes (diagonal, windoku-window)
+            const variantClass = getCSSClass(variant, r, c, size);
+            if (variantClass) td.classList.add(variantClass);
+
+            // Even-odd markers
+            if (variant === 'even-odd' && entry.evenOddMap && entry.evenOddMap[r]?.[c]) {
+                td.classList.add(entry.evenOddMap[r][c] === 'even' ? 'cell-even' : 'cell-odd');
+            }
+
             const val = source[r]?.[c] || 0;
             const isOriginalGiven = (entry.puzzle[r]?.[c] || 0) > 0;
             if (val > 0) {
@@ -96,6 +108,35 @@ function createPrintGrid(entry) {
         }
 
         table.appendChild(tr);
+    }
+
+    // Killer cage borders & sum labels
+    if (variant === 'killer' && entry.cages) {
+        const cells = table.querySelectorAll('tr');
+        for (const cage of entry.cages) {
+            const cageSet = new Set(cage.cells.map(c => `${c.row},${c.col}`));
+            for (const { row: cr, col: cc } of cage.cells) {
+                const td = cells[cr]?.children[cc];
+                if (!td) continue;
+                // Borders: add dashed border on edges adjacent to non-cage cells
+                if (!cageSet.has(`${cr - 1},${cc}`)) td.classList.add('cage-border-top');
+                if (!cageSet.has(`${cr + 1},${cc}`)) td.classList.add('cage-border-bottom');
+                if (!cageSet.has(`${cr},${cc - 1}`)) td.classList.add('cage-border-left');
+                if (!cageSet.has(`${cr},${cc + 1}`)) td.classList.add('cage-border-right');
+            }
+            // Sum label on the top-left cell of the cage
+            const topLeft = cage.cells.reduce((a, b) =>
+                a.row < b.row || (a.row === b.row && a.col < b.col) ? a : b
+            );
+            const sumTd = cells[topLeft.row]?.children[topLeft.col];
+            if (sumTd) {
+                const span = document.createElement('span');
+                span.className = 'print-cage-sum';
+                span.textContent = String(cage.sum);
+                sumTd.style.position = 'relative';
+                sumTd.appendChild(span);
+            }
+        }
     }
 
     // Wrap table in a container div for reliable aspect-ratio

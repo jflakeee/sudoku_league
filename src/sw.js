@@ -2,7 +2,7 @@
  * Service Worker - Cache-first strategy for offline support
  */
 
-const CACHE_NAME = 'sudoku-v30';
+const CACHE_NAME = 'sudoku-v31';
 
 const PRECACHE_URLS = [
   './',
