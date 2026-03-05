@@ -1,0 +1,32 @@
+/* ===== Google AdSense Ad Containers ===== */
+
+.ad-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 728px;
+  min-height: 100px;
+  margin: 1rem auto;
+  padding: 0.5rem 0;
+  overflow: hidden;
+}
+
+.ad-container ins {
+  display: block;
+  width: 100%;
+}
+
+/* Hide ads in print */
+@media print {
+  .ad-container {
+    display: none !important;
+  }
+}
+
+/* Standalone PWA — ads hidden via JS, but ensure no layout shift */
+@media (display-mode: standalone) {
+  .ad-container {
+    display: none !important;
+  }
+}

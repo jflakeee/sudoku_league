@@ -2,7 +2,7 @@
  * Service Worker - Cache-first strategy for offline support
  */
 
-const CACHE_NAME = 'sudoku-v31';
+const CACHE_NAME = 'sudoku-v32';
 
 const PRECACHE_URLS = [
   './',
@@ -60,6 +60,11 @@ const PRECACHE_URLS = [
   './js/utils/constants.js',
   './css/print.css',
   './css/themes.css',
+  './css/ads.css',
+  './js/utils/ads.js',
+  './ads.txt',
+  './robots.txt',
+  './privacy.html',
 ];
 
 // Install: pre-cache all static assets
@@ -85,7 +90,12 @@ self.addEventListener('activate', (event) => {
 });
 
 // Fetch: cache-first, falling back to network
+// Skip cross-origin requests (e.g. AdSense, analytics) — let them go directly to network
 self.addEventListener('fetch', (event) => {
+  if (!event.request.url.startsWith(self.location.origin)) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

@@ -34,6 +34,7 @@ import { generatePuzzle } from './core/generator.js';
 import { decodePuzzle } from './utils/puzzle-share.js';
 import { setLocale } from './utils/i18n.js';
 import { DIFFICULTY_LABELS } from './utils/constants.js';
+import { initAds, refreshAd } from './utils/ads.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -210,6 +211,12 @@ function showScreen(screenName, params, direction) {
     document.dispatchEvent(new CustomEvent('screen-show', {
         detail: { screen: screenName, params: params || {} },
     }));
+
+    // Refresh ad slot for the target screen
+    const screenAdMap = { main: 'ad-main', complete: 'ad-complete', profile: 'ad-profile' };
+    if (screenAdMap[screenName]) {
+        refreshAd(screenAdMap[screenName]);
+    }
 
     // Auto-save management: only active when on game screen
     manageAutoSave(screenName);
@@ -607,6 +614,9 @@ function init() {
             return;
         }
     }
+
+    // ----- Initialise ads -----
+    initAds();
 
     // ----- Initial screen -----
     showScreen('main');
